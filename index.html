@@ -96,9 +96,20 @@ async function putDay(date,patch){
  if(result.error)return reportError(result.error);
  await refresh().catch(reportError);
 }
-function addUser(){alert("Қызметкерді Supabase → Authentication → Users → Add user арқылы қосыңыз. Содан кейін profiles кестесінде оның аты мен рөлін орнатыңыз.")}
-function resetPw(){alert("Парольді Supabase Authentication арқылы қалпына келтіріңіз.")}
-function rmUser(){alert("Қызметкерді Supabase Authentication арқылы жойыңыз.")}
+async function addUser(){
+ if(S.me?.role!=="admin")return;
+ const name=$("newName").value.trim(),email=$("newEmail").value.trim(),password=$("newPassword").value;
+ const msg=$("addMsg"),btn=$("addBtn");
+ if(!name||!email||password.length<8){msg.textContent="Аты-жөні, Email және кемінде 8 таңбалы пароль енгізіңіз.";return;}
+ btn.disabled=true;msg.textContent="Сақталуда…";
+ try{
+ const {data,error}=await db.functions.invoke("create-employee",{body:{name,email,password}});
+ if(error){let detail;try{detail=await error.context.json()}catch{}throw Error(detail?.error||error.message)}
+ if(!data?.ok)throw Error(data?.error||"Аккаунт құрылмады");
+ await refresh();$("addMsg").textContent="Қызметкер сәтті қосылды!";
+ }catch(err){msg.textContent=err.message;}
+ finally{btn.disabled=false;}
+}
 
 /* ---- есептеу ---- */
 function monthStats(y,m){
@@ -161,7 +172,12 @@ function repView(tu){
   return h+`<tr><td><b>Жалпы</b></td><td><b>${tw}</b></td><td><b>${to}</b></td><td><b>${(tm_/60).toFixed(1)}</b></td><td><b>${Math.round(tm_/60*RATE).toLocaleString("ru-RU")}</b></td></tr></table></div>`;
 }
 function admView(){
- return `<div class="card"><h2>Қызметкерлер</h2><p class="mut">Жаңа қызметкерді Supabase → Authentication → Users бөлімінде қосыңыз. Профиль кестесімен байланыстырыңыз.</p>
+ return `<div class="card"><h2>Қызметкерлер</h2><p class="mut">Жаңа қызметкерді телефоннан тіркеу.</p>
+ <form onsubmit="event.preventDefault();addUser()" style="display:grid;gap:8px;margin-bottom:16px">
+ <input id="newName" placeholder="Аты-жөні" required maxlength="120">
+ <input id="newEmail" type="email" placeholder="Email" required autocomplete="off">
+ <input id="newPassword" type="password" placeholder="Уақытша пароль (кемінде 8 таңба)" required minlength="8" autocomplete="new-password">
+ <button id="addBtn" class="ok" type="submit">+ Қызметкер қосу</button><div id="addMsg" role="status" class="mut"></div></form>
  ${S.users.map(u=>`<div style="padding:9px;border-bottom:1px solid var(--bd)"><b>${e(u.name)}</b> · ${u.role==="admin"?"Директор":"Қызметкер"}</div>`).join("")}</div>`;
 }
 
